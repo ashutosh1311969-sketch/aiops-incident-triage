@@ -1,0 +1,20 @@
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 1m
+    route:
+      group_by: ["alertname", "namespace", "pod"]
+      group_wait: 5s
+      group_interval: 15s
+      repeat_interval: 5m
+      receiver: "null"
+      routes:
+        - matchers:
+            - alertname=~"High5xxErrorRate|PodOOMKilled"
+          receiver: "aiops-triage"
+    receivers:
+      - name: "null"
+      - name: "aiops-triage"
+        webhook_configs:
+          - url: "http://triage-service.aiops.svc.cluster.local:8000/webhook/alertmanager"
+            send_resolved: false

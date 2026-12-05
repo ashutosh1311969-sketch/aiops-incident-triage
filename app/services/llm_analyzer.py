@@ -34,12 +34,36 @@ def _build_prompt(request: AnalyzeLogRequest) -> str:
     )
 
 
-async def analyze_log_snippet(
-    request: AnalyzeLogRequest,
+def _build_incident_prompt(
+    alertname: str,
+    namespace: str,
+    pod: str,
+    annotations: dict[str, str],
+    pod_logs: str,
+    pod_events: list[str],
+    recent_commits: list[str],
+) -> str:
+    """Build a structured incident triage prompt from Kubernetes and Git context."""
+    events_block = "\n".join(pod_events) if pod_events else "(none)"
+    commits_block = "\n".join(recent_commits) if recent_commits else "(none)"
+    summary = annotations.get("summary") or annotations.get("description") or "N/A"
+    return (
+        f"Alert: {alertname}\n"
+        f"Namespace: {namespace}\n"
+        f"Pod: {pod}\n"
+        f"Summary: {summary}\n\n"
+        f"Pod Logs (tail):\n```\n{pod_logs}\n```\n\n"
+        f"Recent Pod Events:\n{events_block}\n\n"
+        f"Recent Git Commits:\n{commits_block}"
+    )
+
+
+async def _generate_triage_report(
+    prompt: str,
     settings: Settings,
     client: genai.Client | None = None,
 ) -> TriageReport:
-    """Analyze a log snippet using Gemini and return a validated TriageReport."""
+    """Send prompt to Gemini and validate the structured TriageReport response."""
     if client is None:
         if not settings.gemini_api_key.strip():
             raise LLMConfigurationError("GEMINI_API_KEY is not configured.")
@@ -48,7 +72,7 @@ async def analyze_log_snippet(
     try:
         response = await client.aio.models.generate_content(
             model=settings.llm_model,
-            contents=_build_prompt(request),
+            contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
                 response_mime_type="application/json",
@@ -67,3 +91,36 @@ async def analyze_log_snippet(
         return TriageReport.model_validate_json(raw_text)
     except ValidationError as exc:
         raise LLMAnalysisError(f"LLM response failed schema validation: {exc}") from exc
+
+
+async def analyze_log_snippet(
+    request: AnalyzeLogRequest,
+    settings: Settings,
+    client: genai.Client | None = None,
+) -> TriageReport:
+    """Analyze a log snippet using Gemini and return a validated TriageReport."""
+    return await _generate_triage_report(_build_prompt(request), settings, client=client)
+
+
+async def analyze_incident(
+    alertname: str,
+    namespace: str,
+    pod: str,
+    annotations: dict[str, str],
+    pod_logs: str,
+    pod_events: list[str],
+    recent_commits: list[str],
+    settings: Settings,
+    client: genai.Client | None = None,
+) -> TriageReport:
+    """Analyze a Kubernetes Alertmanager incident with logs, events, and Git commits."""
+    prompt = _build_incident_prompt(
+        alertname=alertname,
+        namespace=namespace,
+        pod=pod,
+        annotations=annotations,
+        pod_logs=pod_logs,
+        pod_events=pod_events,
+        recent_commits=recent_commits,
+    )
+    return await _generate_triage_report(prompt, settings, client=client)

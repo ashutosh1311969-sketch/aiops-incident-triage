@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: demo-app-alerts
+  namespace: aiops
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: demo-app.rules
+      rules:
+        - alert: High5xxErrorRate
+          expr: sum(rate(http_requests_total{namespace="aiops",status=~"5.."}[1m])) by (namespace, pod) > 0.05
+          for: 15s
+          labels:
+            severity: critical
+          annotations:
+            summary: "High HTTP 5xx error rate detected on {{ $labels.pod }}"
+            description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is returning HTTP 5xx responses."
+        - alert: PodOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{namespace="aiops",reason="OOMKilled"} == 1
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Pod {{ $labels.pod }} was OOMKilled"
+            description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} terminated with OOMKilled."
