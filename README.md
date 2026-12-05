@@ -1,3 +1,5 @@
+![CI](https://github.com/ashutosh1311969-sketch/aiops-incident-triage/actions/workflows/ci.yml/badge.svg)
+
 # AI-Powered Kubernetes Incident Triage & Runbook Automation
 
 An event-driven AIOps platform starting with a Dockerized AI Log Analyzer (**Milestone 1**) and scaling into a Kubernetes-native Incident Triage & Runbook Automation system (**Milestone 2**).
