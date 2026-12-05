@@ -1,0 +1,22 @@
+services:
+  triage-api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    container_name: aiops-triage-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
